@@ -96,7 +96,7 @@ Another person got this advice from customer support:  "In your LeapFrog Connect
 License
 -------
 
-MIT with additional non-advertising and acknowledgment clauses. See [LICENSE.md](LICENSE.md).
+[MIT](LICENSE.md)
 
 
 [LeapFrog Connect]: https://www.leapfrog.com/en-us/support/connect
