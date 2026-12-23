@@ -1,27 +1,32 @@
-LeapPad My Pal Software
-=======================
+LeapFrog My Pal Software
+========================
 
-It was time to get rid of "My Pal Scout" and "My Pal Violet".  I tried to find ways to remove my daughter's preferences from the device but that did not work.  (They're listed below in case they work for you.)  Normally I can search for instructions on how to wipe or factory reset the device.  This time the search was uneventful.
+Command-line tools for Linux that read and wipe the flash memory of a LeapFrog My Pal plush toy (Scout or Violet) over USB. Use them to remove a child's name and preferences before giving the toy away, or to look at the audio files stored in it.
 
-Luckily, Robert Copeland posted [an article](http://bobcopeland.com/blog/2011/07/my-pal-scsi/) about how to read the contents of the flash.  I copied the program and made it work through an extremely simplistic command-line program.  Then I modified it enough to make one that performs the wiping.
+* `read_flash` copies the flash memory to a file.
+* `wipe_flash` erases it.
 
-You should be able to pull down the audio files that are saved.  Apparently they are 4 bit and highly compressed and could be in a different byte order.  The child's name (for the spelling during a song) is also visible in the dumped memory.  Perhaps these tools will help you put your own music and songs into the plush toy.
+This is based on [an article](https://bobcopeland.com/blog/2011/07/my-pal-scsi/) by Robert Copeland. It was used on real toys in 2014. The 2026 cleanup sends the same commands, but was only tested against a simulated device.
 
 
-Clone and Compile
------------------
+Compile
+-------
 
-In theory this will work with other systems.  I've only tried it on Ubuntu Linux and didn't code in much in the way of error handling.
+You need Linux, `make` and a C compiler.
 
-Fist you need to get a copy of this repository.  You can use GitHub to clone it with git, download a live archive of the [master branch](https://github.com/fidian/leapfrog-my-pal/archive/master.zip) or individually download the files to your computer.
+```sh
+git clone https://github.com/fidian/leapfrog-my-pal.git
+cd leapfrog-my-pal
+make
+```
 
-Next, compile.  `make` should build out two binaries.
+`make test` runs the tests, which do not need a toy.
 
 
 Finding My Pal
 --------------
 
-Clone this repository and run `make` to build the tools.  Plug in Scout or Violet and use `dmesg` to see what device yours shows up as.  Here's some relevant information from my system.  The important part is finding the device.  Mine was `/dev/sg2`.
+Plug in Scout or Violet and use `dmesg` to see what device yours shows up as.  Here's some relevant information from my system.  The important part is finding the device.  Mine was `/dev/sg2`.
 
 ```
 [2623464.997717] usb 2-1.2: new full-speed USB device number 105 using ehci-pci
@@ -56,23 +61,25 @@ In case you are curious, this was Scout.  Violet's IDs are like this.
 Reading My Pal
 --------------
 
-This is the simple part.  Just use `read_flash` and pass it the device name.  You'll need read access to the device, so I used `sudo` to accomplish it.  Status information is written to stderr and the binary data is written to stdout.
+Pass the device name. The binary data is written to stdout and status information to stderr. Root access is needed because these are vendor-specific commands.
 
 ```sh
 sudo ./read_flash /dev/sg2 > flash_memory.bin
 ```
 
+The result is 61,440 bytes: addresses 0x1000 through 0xFFFF. The exit code is 1 if any part could not be read; those bytes are 0xFF in the output. The child's name is visible in the dump. The audio is apparently 4 bit, highly compressed, and possibly in a different byte order.
+
 
 Wiping My Pal
 -------------
 
-After reading the memory, I noticed that it used 0xFF instead of 0x00 for chunks of memory that I believed to be empty.  The wiping program writes 0xFF to simulate that nothing is written.
+**Double check the device name.** The program does not verify that the device is a My Pal, and there is no undo. Save a copy with `read_flash` first.
 
 ```sh
 sudo ./wipe_flash /dev/sg2
 ```
 
-This is MUCH slower.  I think each call is actually timing out and so it will take minutes.  I'd happily accept pull requests to improve this software.
+Afterwards every byte should be 0xFF, which is what the toy uses for empty memory. This takes minutes because each request seems to time out, so the program can't tell whether a page was wiped. Run `read_flash` again to check.
 
 
 Other Methods Of Wiping My Pal
@@ -85,4 +92,11 @@ When you use the [LeapFrog Connect] software you are supposed to press Control +
 Another person got this advice from customer support:  "In your LeapFrog Connect profile, click on the profile name under the device, and then 'settings' and 'reset.'"  Unfortunately that does not exist as an option for myself nor the other person seeking assistance.
 
 
-[LeapFrog Connect]: http://www.leapfrog.com/en-us/support/connect
+
+License
+-------
+
+MIT with additional non-advertising and acknowledgment clauses. See [LICENSE.md](LICENSE.md).
+
+
+[LeapFrog Connect]: https://www.leapfrog.com/en-us/support/connect
