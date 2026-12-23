@@ -28,6 +28,16 @@ for program in ./read_flash ./wipe_flash; do
     refuses "$program on a device that is not SCSI" "$program" /dev/null
 done
 
+refuses "wipe_flash --force without a device" ./wipe_flash --force
+refuses "wipe_flash with an unknown option" ./wipe_flash --other /dev/null
+refuses "wipe_flash --force on a regular file" ./wipe_flash --force "$dir/file"
+refuses "wipe_flash --force on a device that is not SCSI" ./wipe_flash --force /dev/null
+
+if ./wipe_flash /dev/null 2>&1 | grep -q Wiping; then
+    echo "FAIL: wiped a device that is not a My Pal"
+    failures=1
+fi
+
 if [ -e "$dir/missing" ]; then
     echo "FAIL: a file was created"
     failures=1

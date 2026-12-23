@@ -15,6 +15,10 @@
  * file. Returns a file descriptor, or -1 after writing a message to stderr. */
 int mypal_open(const char *path, int flags);
 
+/* Ask the device who made it. Returns 0 for a My Pal, or 1 after writing a
+ * message to stderr. This is a standard command that every SCSI device knows. */
+int mypal_check_device(int fd);
+
 /* Run one flash command on one page. "page" is always completely filled.
  * Returns 0 for success, 1 if the device reported a problem or sent too little
  * data, -1 if the request could not be sent (see errno). */

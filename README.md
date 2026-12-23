@@ -73,11 +73,13 @@ The result is 61,440 bytes: addresses 0x1000 through 0xFFFF. The exit code is 1 
 Wiping My Pal
 -------------
 
-**Double check the device name.** The program does not verify that the device is a My Pal, and there is no undo. Save a copy with `read_flash` first.
+**There is no undo.** Save a copy with `read_flash` first.
 
 ```sh
 sudo ./wipe_flash /dev/sg2
 ```
+
+The program asks the device for its name and stops if that does not start with "Leapfrog My Pal". Scout answers this way. If your toy is refused, check the device name, then use `sudo ./wipe_flash --force /dev/sg2`.
 
 Afterwards every byte should be 0xFF, which is what the toy uses for empty memory. This takes minutes because each request seems to time out, so the program can't tell whether a page was wiped. Run `read_flash` again to check.
 

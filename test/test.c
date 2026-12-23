@@ -23,6 +23,7 @@ static int fail_errno;      /* ioctl() itself fails */
 static int device_error;    /* the device reports a timeout */
 static int short_by;        /* bytes missing from each page */
 static uint8_t commands[PAGES][16];
+static const char *identity;    /* the reply to INQUIRY from byte 8 */
 
 static int fake_ioctl(int fd, unsigned long request, void *arg)
 {
@@ -31,6 +32,21 @@ static int fake_ioctl(int fd, unsigned long request, void *arg)
     (void) fd;
     CHECK(request == SG_IO);
     CHECK(hdr->interface_id == 'S');
+
+    if (hdr->cmdp[0] == 0x12) {
+        CHECK(hdr->cmd_len == 6);
+        CHECK(hdr->dxfer_direction == SG_DXFER_FROM_DEV);
+        CHECK(hdr->cmdp[4] == hdr->dxfer_len);
+
+        if (fail_errno) {
+            errno = fail_errno;
+            return -1;
+        }
+
+        memcpy((uint8_t *) hdr->dxferp + 8, identity, strlen(identity));
+        return 0;
+    }
+
     CHECK(hdr->cmd_len == 16);
     CHECK(hdr->dxfer_len == MYPAL_PAGE_SIZE);
     CHECK(hdr->dxfer_direction == SG_DXFER_FROM_DEV);
@@ -146,6 +162,28 @@ static void test_read_output_error(void)
     fclose(fp);
 }
 
+static void test_check_device(void)
+{
+    reset();
+    identity = "LeapfrogMy Pal Scout    1.00";
+    CHECK(mypal_check_device(3) == 0);
+    identity = "LEAPFROGMY PAL VIOLET   1.00";
+    CHECK(mypal_check_device(3) == 0);
+
+    identity = "SanDisk Ultra           1.00";
+    CHECK(mypal_check_device(3) == 1);
+    identity = "LeapfrogLeapPad         1.00";
+    CHECK(mypal_check_device(3) == 1);
+    identity = "\x1b[2J";
+    CHECK(mypal_check_device(3) == 1);
+    identity = "";
+    CHECK(mypal_check_device(3) == 1);
+
+    fail_errno = ENOTTY;
+    CHECK(mypal_check_device(3) == 1);
+    CHECK(calls == 0);
+}
+
 static void test_wipe(void)
 {
     int i;
@@ -171,6 +209,7 @@ int main(void)
     test_command_bytes();
     test_read();
     test_read_output_error();
+    test_check_device();
     test_wipe();
     printf("%s\n", failures ? "Tests failed" : "All tests pass");
     return failures != 0;

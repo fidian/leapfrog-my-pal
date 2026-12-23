@@ -7,6 +7,7 @@
 #include <fcntl.h>
 #include <scsi/sg.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -28,6 +29,48 @@ int mypal_open(const char *path, int flags)
     }
 
     return fd;
+}
+
+int mypal_check_device(int fd)
+{
+    uint8_t cmdblk[] = { 0x12, 0, 0, 0, 36, 0 };    /* INQUIRY */
+    uint8_t reply[36] = { 0 };
+    uint8_t sense_buffer[32] = { 0 };
+    char name[26];
+    size_t i;
+
+    sg_io_hdr_t io_hdr = {
+        .interface_id = 'S',
+        .cmd_len = sizeof(cmdblk),
+        .mx_sb_len = sizeof(sense_buffer),
+        .dxfer_direction = SG_DXFER_FROM_DEV,
+        .dxfer_len = sizeof(reply),
+        .dxferp = reply,
+        .cmdp = cmdblk,
+        .sbp = sense_buffer,
+        .timeout = 20000
+    };
+
+    if (ioctl(fd, SG_IO, &io_hdr) < 0) {
+        fprintf(stderr, "Unable to ask what the device is: %s\n", strerror(errno));
+        return 1;
+    }
+
+    /* 8 bytes for the vendor and 16 for the product, padded with spaces. */
+    snprintf(name, sizeof(name), "%.8s %.16s", (char *) reply + 8, (char *) reply + 16);
+
+    if (strncasecmp(name, "Leapfrog My Pal", 15) == 0) {
+        return 0;
+    }
+
+    for (i = 0; name[i]; i += 1) {
+        if (name[i] < ' ' || name[i] > '~') {
+            name[i] = '?';
+        }
+    }
+
+    fprintf(stderr, "This is not a My Pal. The device says it is \"%s\".\n", name);
+    return 1;
 }
 
 int mypal_command(int fd, uint8_t operation, uint32_t addr, uint8_t page[MYPAL_PAGE_SIZE])
